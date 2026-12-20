@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DINO ARENA</title>
+<style>
+  :root {
+    --panel: rgba(30, 39, 56, .88);
+    --panel2: #26324a;
+    --accent: #4ade80;
+    --accent2: #f59e0b;
+    --danger: #f87171;
+    --text: #e8edf5;
+    --muted: #9fb0cd;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  /* ───── ФОН: джунгли ───── */
+  body {
+    color: var(--text);
+    font-family: "Segoe UI", Arial, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+    overflow-x: hidden;
+    background: linear-gradient(180deg, #1b2a4a 0%, #14304a 35%, #17452f 75%, #0d2b1e 100%);
+    background-attachment: fixed;
+  }
+  .moon {
+    position: fixed; top: 6%; right: 10%;
+    width: 90px; height: 90px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #fdf6d8, #d8cfa0);
+    box-shadow: 0 0 60px 20px rgba(253, 246, 216, .18);
+    z-index: 0; pointer-events: none;
+  }
+  .stars {
+    position: fixed; inset: 0;
+    background-image:
+      radial-gradient(1.5px 1.5px at 12% 18%, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 30% 8%, #fff, transparent),
+      radial-gradient(2px 2px at 55% 14%, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 72% 22%, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 85% 6%, #fff, transparent),
+      radial-gradient(2px 2px at 44% 28%, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 8% 34%, #fff, transparent);
+    opacity: .7;
+    z-index: 0; pointer-events: none;
+  }
+  .hills {
+    position: fixed; bottom: 0; left: 0; right: 0; height: 34vh;
+    z-index: 0; pointer-events: none; opacity: .9;
+  }
+  .hills .layer1 {
+    position: absolute; bottom: 0; width: 100%; height: 70%;
+    background: #0c2419;
+    clip-path: polygon(0 100%, 0 45%, 12% 20%, 24% 48%, 38% 12%, 52% 42%, 66% 18%, 80% 46%, 92% 22%, 100% 44%, 100% 100%);
+  }
+  .hills .layer2 {
+    position: absolute; bottom: 0; width: 100%; height: 42%;
+    background: #071811;
+    clip-path: polygon(0 100%, 0 60%, 18% 30%, 34% 66%, 50% 34%, 64% 62%, 82% 28%, 100% 58%, 100% 100%);
+  }
+  .fern {
+    position: fixed; bottom: -10px; z-index: 0; pointer-events: none;
+    font-size: 90px; opacity: .35; filter: drop-shadow(0 0 6px rgba(0,0,0,.6));
+  }
+  .fern.f1 { left: -8px; transform: scaleX(-1); }
+  .fern.f2 { right: -6px; }
+  .fog {
+    position: fixed; bottom: 12vh; left: -30%; width: 160%; height: 18vh;
+    background: radial-gradient(ellipse at center, rgba(140, 190, 210, .12), transparent 70%);
+    animation: fogDrift 26s linear infinite alternate;
+    z-index: 0; pointer-events: none;
+  }
+  @keyframes fogDrift { from { transform: translateX(-6%); } to { transform: translateX(6%); } }
+
+  h1 {
+    letter-spacing: 6px;
+    margin: 10px 0 20px;
+    color: var(--accent);
+    text-shadow: 0 0 18px rgba(74, 222, 128, .35), 0 2px 0 #062;
+    font-size: 34px;
+    z-index: 1;
+    position: relative;
+  }
+
+  .screen, .topbar { position: relative; z-index: 1; }
+  .screen { display: none; width: 100%; max-width: 860px; }
+  .screen.active { display: block; animation: fade .35s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; } }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid #33436b;
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 16px;
+    backdrop-filter: blur(3px);
+    box-shadow: 0 6px 24px rgba(0,0,0,.35);
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; }
+  .grow { flex: 1 1 180px; }
+
+  /* ───── Подсказки ───── */
+  .hint {
+    background: rgba(245, 158, 11, .12);
+    border: 1px dashed rgba(245, 158, 11, .5);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 14px;
+    color: #fde9c0;
+    margin-bottom: 14px;
+  }
+  .hint b { color: var(--accent2); }
+  .tooltip { cursor: help; position: relative; }
+  .tooltip .tip {
+    visibility: hidden; opacity: 0;
+    position: absolute; bottom: 105%; left: 50%;
+    transform: translateX(-50%);
+    background: #0e1420; border: 1px solid #44598c;
+    color: var(--text); font-size: 12px; line-height: 1.5;
+    padding: 10px 12px; border-radius: 8px; width: 260px;
+    transition: .15s; z-index: 5; text-align: left;
+    pointer-events: none;
+    box-shadow: 0 6px 18px rgba(0,0,0,.5);
+  }
+  .tooltip:hover .tip { visibility: visible; opacity: 1; }
+  .tip b { color: var(--accent2); }
+  .tip .facts { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #44598c; color: #d7e3f8; }
+  .tip .facts .lbl { color: var(--accent); font-weight: 700; }
+  .qmark {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--panel2); border: 1px solid #44598c;
+    color: var(--accent2); font-size: 13px; font-weight: 700;
+    cursor: help; vertical-align: middle; margin-left: 6px;
+  }
+
+  .dino-card {
+    background: var(--panel2);
+    border: 2px solid transparent;
+    border-radius: 12px;
+    padding: 12px;
+    cursor: pointer;
+    transition: .15s;
+    position: relative;
+  }
+  .dino-card:hover { transform: translateY(-2px); border-color: #44598c; }
+  .dino-card.selected { border-color: var(--accent); box-shadow: 0 0 14px rgba(74,222,128,.25); }
+  .dino-card.locked { opacity: .55; }
+  .dino-card .emoji { font-size: 30px; }
+  .dino-card .nm { font-weight: 700; margin: 4px 0; }
+  .dino-card .stat { font-size: 12px; color: var(--muted); }
+  .size-badge {
+    display: inline-block;
+    font-size: 11px; font-weight: 700;
+    padding: 2px 8px; border-radius: 8px;
+    margin-top: 6px;
+  }
+  .size-small { background: rgba(74,222,128,.15); color: #4ade80; }
+  .size-medium { background: rgba(96,165,250,.15); color: #60a5fa; }
+  .size-large { background: rgba(245,158,11,.15); color: #f59e0b; }
+  .size-giant { background: rgba(248,113,113,.15); color: #f87171; }
+  .lock-badge { position: absolute; top: 8px; right: 8px; font-size: 18px; }
+  .ready-badge { position: absolute; top: 8px; right: 8px; font-size: 16px; color: var(--accent); }
+
+  .btn {
+    background: var(--accent);
+    color: #10231a;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 22px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: .15s;
+  }
+  .btn:hover { filter: brightness(1.12); }
+  .btn.secondary { background: var(--panel2); color: var(--text); border: 1px solid #44598c; }
+  .btn.small { padding: 8px 16px; font-size: 14px; }
+  .btn.tiny { padding: 6px 12px; font-size: 13px; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+
+  .bar-wrap { background: #0e1420; border-radius: 8px; height: 20px; overflow: hidden; margin-top: 4px; }
+  .bar { height: 100%; width: 100%; border-radius: 8px; transition: width .4s ease; }
+  .bar.hp { background: linear-gradient(90deg, #22c55e, #86efac); }
+  .bar.hp.enemy { background: linear-gradient(90deg, #ef4444, #fca5a5); }
+
+  .battle-fighter { text-align: center; padding: 12px; }
+  .battle-fighter .emoji { font-size: 64px; display: block; transition: transform .1s; }
+  .battle-fighter.hit .emoji { animation: shake .3s; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-8px); }
+    75% { transform: translateX(8px); }
+  }
+  .b-size { font-size: 12px; font-weight: 700; margin-top: 2px; }
+
+  #log {
+    background: #0e1420;
+    border-radius: 10px;
+    padding: 12px;
+    height: 170px;
+    overflow-y: auto;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  #log .good { color: var(--accent); }
+  #log .bad { color: var(--danger); }
+  #log .spec { color: var(--accent2); }
+  #log .info { color: var(--muted); }
+
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 10px 18px;
+    margin-bottom: 16px;
+    width: 100%;
+    max-width: 860px;
+    font-size: 14px;
+    color: var(--muted);
+    gap: 10px; flex-wrap: wrap;
+  }
+  .topbar b { color: var(--text); }
+  .moves button { margin-right: 8px; margin-top: 8px; }
+
+  .lvl-item {
+    background: var(--panel2);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .lvl-item.done { border-left: 4px solid var(--accent); }
+  .lvl-item.next { border-left: 4px solid var(--accent2); }
+  .lvl-item.locked { opacity: .45; }
+  .lvl-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .lvl-right { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+  .big { font-size: 20px; font-weight: 700; }
+  .vs { color: var(--muted); font-size: 13px; }
+
+  /* ───── Прокачка ───── */
+  .up-card {
+    background: var(--panel2);
+    border: 1px solid #33436b;
+    border-radius: 12px;
+    padding: 14px;
+    flex: 1 1 240px;
+  }
+  .up-card .nm { font-weight: 700; margin-bottom: 4px; }
+  .up-card .total-lvl { color: var(--accent2); font-size: 12px; margin-bottom: 8px; }
+  .up-line {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; margin: 6px 0; font-size: 13px;
+  }
+  .up-line .stat-name { color: var(--muted); }
+  .up-line .dots { letter-spacing: 2px; color: var(--accent); }
+  .up-line .dots .off { color: #3a4a68; }
+
+  .modal-bg {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.6);
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 20;
+  }
+  .modal-bg.active { display: flex; }
+  .modal {
+    background: var(--panel);
+    border: 1px solid #33436b;
+    border-radius: 14px;
+    padding: 26px;
+    max-width: 480px;
+    width: 90%;
+    text-align: center;
+    max-height: 80vh; overflow-y: auto;
+  }
+  .modal .facts-box {
+    text-align: left;
+    background: rgba(74, 222, 128, .08);
+    border: 1px solid rgba(74, 222, 128, .3);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 14px;
+    line-height: 1.6;
+    margin-bottom: 16px;
+  }
+  .modal .facts-box b { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<div class="stars"></div>
+<div class="moon"></div>
+<div class="hills"><div class="layer1"></div><div class="layer2"></div></div>
+<div class="fern f1">🌿</div>
+<div class="fern f2">🌿</div>
+<div class="fog"></div>
+
+<h1>🦖 DINO ARENA</h1>
+
+<div class="topbar">
+  <span>Боец: <b id="hudDino">—</b></span>
+  <span>Очки: <b id="hudPoints">0</b></span>
+  <span>Уровень: <b id="hudLevel">1</b>/10</span>
+  <span>Динозавров: <b id="hudDinos">2</b>/20</span>
+  <span class="qmark" onclick="showHelp()">?</span>
+</div>
+
+<!-- ГЛАВНОЕ МЕНЮ -->
+<div id="menuScreen" class="screen active panel">
+  <div class="big" style="margin-bottom:14px">Главное меню</div>
+  <div class="hint">
+    💡 В начале у тебя уже разблокированы <b>Компсогнат</b> и <b>Велоцираптор</b>.
+    Размер имеет значение: <b>маленькие</b> — ловкие и дешёвые, <b>гиганты</b> — толстокожие
+    и дорогие, зато бьют страшно. Прокачивай бойцов за очки — и в бой!
+  </div>
+  <div class="row">
+    <button class="btn" onclick="goLevels()">⚔️ Кампания</button>
+    <button class="btn secondary" onclick="openPick()">🦕 Выбор бойца</button>
+    <button class="btn secondary" onclick="openUpgrade()">⬆️ Прокачка</button>
+    <button class="btn secondary" onclick="showShop()">🥚 Арена выбора</button>
+    <button class="btn secondary" onclick="showHelp()">📖 Как играть</button>
+    <button class="btn secondary" onclick="resetProgress()">🗑 Сброс прогресса</button>
+  </div>
+</div>
+
+<!-- ВЫБОР БОЙЦА -->
+<div id="pickScreen" class="screen panel">
+  <div class="big" style="margin-bottom:6px">Выбери бойца</div>
+  <div class="hint">
+    💡 Кликни на карточку — этот динозавр будет сражаться на всех уровнях.
+    В скобках показан суммарный уровень прокачки. Наведи курсор — увидишь <b>статы с учётом прокачки</b> и факты.
+  </div>
+  <div class="row" id="pickList"></div>
+  <div class="row" style="margin-top:14px">
+    <button class="btn" onclick="goLevels()">Готово — в кампанию</button>
+    <button class="btn secondary" onclick="openUpgrade()">⬆️ Прокачать</button>
+    <button class="btn secondary" onclick="go('menuScreen')">В меню</button>
+  </div>
+</div>
+
+<!-- ПРОКАЧКА -->
+<div id="upgradeScreen" class="screen panel">
+  <div class="big" style="margin-bottom:6px">Прокачка динозавров</div>
+  <div class="hint">
+    💡 Каждое улучшение <b>тратит очки</b>. Стоимость растёт с уровнем прокачки и зависит
+    от размера: гигантов прокачивать заметно дороже, чем малышей.
+    Максимум — 10 уровней на характеристику.
+  </div>
+  <div class="row" id="upgradeList"></div>
+  <button class="btn secondary" onclick="go('menuScreen')">В меню</button>
+</div>
+
+<!-- УРОВНИ -->
+<div id="levelsScreen" class="screen panel">
+  <div class="big" style="margin-bottom:6px">Кампания — 10 уровней</div>
+  <div class="hint">
+    💡 У открытых уровней жми <b>«Играть»</b> — попадёшь прямо на поле боя.
+    За первое прохождение дают 25 × номер уровня очков, за повтор — 10 × номер.
+  </div>
+  <div id="lvlList"></div>
+  <button class="btn secondary" onclick="go('menuScreen')">В меню</button>
+</div>
+
+<!-- АРЕНА ВЫБОРА (МАГАЗИН) -->
+<div id="shopScreen" class="screen panel">
+  <div class="big" style="margin-bottom:6px">Арена выбора</div>
+  <div class="hint">
+    💡 Кликни на запертого динозавра, чтобы <b>разблокировать его за очки</b>.
+    Чем крупнее динозавр, тем дороже он стоит — но и сил у него больше.
+    Наведи курсор на карточку — увидишь факты о реальном динозавре 🔬
+  </div>
+  <div class="row" id="shopList"></div>
+  <button class="btn secondary" onclick="go('menuScreen')">В меню</button>
+</div>
+
+<!-- БОЙ -->
+<div id="battleScreen" class="screen">
+  <div class="panel">
+    <div class="hint" id="battleHint">
+      💡 <b>Обычный удар</b> — стабильно и каждый ход. <b>Спецприём</b> бьёт в 2 раза сильнее,
+      но после него перезарядка 3 хода.
+    </div>
+    <div class="row">
+      <div class="battle-fighter grow tooltip" id="pSide">
+        <div class="tip" id="pTip"></div>
+        <span class="emoji" id="pEmoji">🦖</span>
+        <div class="big" id="pName"></div>
+        <div class="b-size" id="pSize"></div>
+        <div class="bar-wrap"><div class="bar hp" id="pBar"></div></div>
+        <div id="pHp" style="font-size:13px; color:var(--muted); margin-top:4px"></div>
+      </div>
+      <div class="battle-fighter grow tooltip" id="eSide">
+        <div class="tip" id="eTip"></div>
+        <span class="emoji" id="eEmoji">🦖</span>
+        <div class="big" id="eName"></div>
+        <div class="b-size" id="eSize"></div>
+        <div class="bar-wrap"><div class="bar hp enemy" id="eBar"></div></div>
+        <div id="eHp" style="font-size:13px; color:var(--muted); margin-top:4px"></div>
+      </div>
+    </div>
+    <div class="moves">
+      <button class="btn" id="atkBtn" onclick="playerAttack(false)">Удар</button>
+      <button class="btn secondary" id="specBtn" onclick="playerAttack(true)"></button>
+      <button class="btn secondary" id="fleeBtn" onclick="flee()">Сдаться</button>
+    </div>
+  </div>
+  <div class="panel">
+    <div id="log"></div>
+  </div>
+</div>
+
+<!-- МОДАЛКА -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <div class="big" id="modalTitle" style="margin-bottom:10px"></div>
+    <div id="modalFacts" class="facts-box" style="display:none"></div>
+    <p id="modalText" style="color:var(--muted); margin-bottom:16px; white-space:pre-line"></p>
+    <button class="btn" onclick="closeModal()">OK</button>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────── РАЗМЕРЫ ───────────────────────────
+const SIZES = {
+  "Маленький": { icon: "🐁", cls: "size-small",
+    desc: "Крошка: мало здоровья и слабая атака, зато ловкий и дешёвый в прокачке." },
+  "Средний":   { icon: "🐴", cls: "size-medium",
+    desc: "Золотая середина: сбалансированные статы и умеренная цена." },
+  "Большой":   { icon: "🐘", cls: "size-large",
+    desc: "Крепкий здоровяк: много здоровья и сильный удар, но неповоротлив." },
+  "Гигант":    { icon: "🌋", cls: "size-giant",
+    desc: "Титан: огромное здоровье и мощнейшая атака, но еле уклоняется и стоит дорого." },
+};
+
+// ─────────────────────────── ДАННЫЕ ───────────────────────────
+// name, emoji, hp, attack, dodge %, цена разблокировки, спецприём, краткое описание, НАУЧНЫЕ ФАКТЫ, РАЗМЕР
+const DINOS = [
+  ["Компсогнат", "🦎", 60, 10, 25, 0, "Стая когтей",
+    "Малыш-стая: много мелких укусов и большой шанс увернуться.",
+    "Один из самых мелких известных динозавров — размером с индюка. Жил около 150 млн лет назад на территории нынешней Германии и Франции. Долгое время считался самым маленьким динозавром в науке.",
+    "Маленький"],
+
+  ["Велоцираптор", "🦖", 75, 13, 20, 0, "Серийный удар",
+    "Быстрый охотник. Золотая середина для новичка.",
+    "На самом деле был размером с крупную индейку, а не с человека, как в «Парке Юрского периода». Жил в Монголии около 75 млн лет назад. Тело велоцираптора было покрыто перьями.",
+    "Средний"],
+
+  ["Галлимим", "🦤", 80, 12, 35, 120, "Рывок-обманка",
+    "Средний бегун-страус. Уклоняется от трети атак врага.",
+    "Беззубый клюв и длинные ноги делали его похожим на страуса. Оценки скорости — до 50–70 км/ч, один из самых быстрых динозавров. Найден в Монголии; в фильме стадо галлимимов спасается бегством от тираннозавра.",
+    "Средний"],
+
+  ["Овираптор", "🥚", 85, 15, 30, 210, "Быстрые лапы",
+    "Ловкий налётчик птичьих гнёзд.",
+    "Имя означает «похититель яиц», но обвинение оказалось несправедливым: скелет, найденный на кладке, охранял собственные яйца. Гребень на голове напоминал касатку. Жил в Монголии около 75 млн лет назад.",
+    "Средний"],
+
+  ["Диего-раптор", "🦖", 90, 16, 28, 230, "Танец когтей",
+    "Крепкий середняк с акробатическими выпадами.",
+    "Вымышленный боец, вдохновлённый дромеозаврами — быстрыми хищниками с серповидным когтем на лапе. У крупных дромеозавров такой коготь достигал 12–13 см. Есть признаки, что они охотились группами.",
+    "Средний"],
+
+  ["Пахицефалозавр", "🐏", 95, 17, 12, 270, "Лобовая таран",
+    "Крепкий середняк с черепным куполом-тараном.",
+    "Костяной купол на голове был толщиной до 25 см. Учёные спорят, таранил ли он соперников лбом или бил боковым ударом по рёбрам. Жил в Северной Америке в конце мелового периода.",
+    "Средний"],
+
+  ["Паразауролоф", "🦆", 95, 14, 10, 110, "Звуковой рёв",
+    "Крепкий середняк с оглушающим гудком.",
+    "Полый гребень длиной больше метра работал как духовой инструмент: вероятно, он издавал низкие звуки, слышные за километры. Относится к утконосым динозаврам-гадрозаврам. Жил в Северной Америке.",
+    "Средний"],
+
+  ["Карнотавр", "🐂", 100, 20, 15, 330, "Бычий разбег",
+    "Сильный середняк: рогатый спринтер с короткой мордой.",
+    "Единственный крупный хищный динозавр с рогами над глазами. Передние лапы были крошечными — даже меньше, чем у тираннозавра, и с четырьмя пальцами. Считается отличным бегуном: оценки скорости — до 35–50 км/ч.",
+    "Средний"],
+
+  ["Альбертозавр", "🏹", 100, 16, 12, 160, "Ярость охотника",
+    "Крупный и ловкий младший кузен тираннозавра.",
+    "Длиной около 9 м — младший кузен тираннозавра. Крупное захоронение из десятков особей намекает, что альбертозавры могли жить и охотиться группами. Назван в честь канадской провинции Альберта.",
+    "Большой"],
+
+  ["Игуанодон", "🦕", 105, 15, 10, 250, "Кулак-шип",
+    "Большой травоядный с шипами на больших пальцах.",
+    "Один из первых динозавров, описанных наукой — в 1825 году. На больших пальцах передних лап носил шипы-кинжалы для защиты. Мог передвигаться и на двух, и на четырёх лапах.",
+    "Большой"],
+
+  ["Теризинозавр", "🦃", 105, 19, 8, 300, "Коса-клинок",
+    "Большой гигант с когтями-косами в метр длиной.",
+    "Когти длиной около 70–100 см — самые длинные когти среди известных животных. При этом он был растительноядным. Обнаружен в Монголии в 1948 году — сначала по одним лишь гигантским когтям.",
+    "Большой"],
+
+  ["Спинозавр", "🐟", 110, 18, 10, 200, "Речной клинок",
+    "Парус на спине и любовь к рыбе. Сильнейший среди больших.",
+    "Крупнейший из известных хищных динозавров — до 15–18 м в длину. Вёл полуводный образ жизни и питался рыбой: коническая морда и плотные кости говорят сами за себя. Парус из отростков позвонков — до сих пор главная загадка этого ящера.",
+    "Большой"],
+
+  ["Стегозавр", "🛡️", 110, 11, 5, 50, "Шипастый хвост",
+    "Большой танкист: огромный запас здоровья, но уклоняться не умеет.",
+    "Пластины на спине, скорее всего, служили для демонстрации и терморегуляции, а не для защиты. Хвост с шипами до метра получил шуточное имя «thagomizer». Мозг был крошечным по сравнению с телом.",
+    "Большой"],
+
+  ["Кархародонт", "🦈", 115, 17, 8, 150, "Кровавый укус",
+    "Большой акулоячер: соперник тираннозавра по размеру.",
+    "Имя переводится как «ящер с зубами акулы» — зубы напоминали зубы большой белой акулы. Достигал 12–13 м и соперничал с тираннозавром за звание крупнейшего хищника. Жил на территории нынешних Египта и Марокко.",
+    "Большой"],
+
+  ["Аллозавр", "🦖", 115, 20, 10, 420, "Топор-челюсть",
+    "Большой классический верхнеюрский топор с зубами.",
+    "Главный хищник поздней юры Северной Америки. Мог широко раскрывать пасть и бить добычу верхней челюстью, как топором. Некоторые находки намекают, что аллозавры охотились группами.",
+    "Большой"],
+
+  ["Трицератопс", "🐏", 120, 13, 5, 70, "Таранный рог",
+    "Большой бульдозер с тремя рогами и костяным воротником.",
+    "Один из последних нептичьих динозавров — вымер 66 млн лет назад вместе с остальными. Череп с воротником и рогами достигал 2,5 м — крупнейший среди наземных животных. Рогами, скорее всего, защищался от тираннозавров.",
+    "Большой"],
+
+  ["Анкилозавр", "🪨", 130, 12, 0, 90, "Броневой щит",
+    "Большая живая крепость: полная броня и дубина-хвост.",
+    "Панцирь из костяных пластин и булава на хвосте, кости которой срослись в единый блок. Один из последних анкилозавров перед великим вымиранием. Пасть была маленькой — питался низкорослыми растениями.",
+    "Большой"],
+
+  ["Гиганотозавр", "🌋", 135, 22, 6, 380, "Южный гром",
+    "Гигант-южанин, один из крупнейших хищников.",
+    "Один из крупнейших наземных хищников в истории — длиннее тираннозавра. Жил в Аргентине и, вероятно, охотился на гигантских завропод. Череп достигал 1,6–1,8 м в длину.",
+    "Гигант"],
+
+  ["Тираннозавр", "👑", 140, 24, 4, 500, "Царь-укус",
+    "Гигант и король ящеров. Огромное здоровье и самая сильная атака.",
+    "Самая мощная челюсть среди известных наземных животных — сила укуса в несколько тонн. Глаза смотрели вперёд: отличное бинокулярное зрение. Достигал 12 м в длину и восьми тонн веса.",
+    "Гигант"],
+
+  ["ИнДоминус Рекс", "💀", 150, 27, 8, 650, "Гибридный шторм",
+    "Легендарный гигант-гибрид. Самый дорогой и самый страшный боец.",
+    "Вымышленный гибрид из фильма «Мир Юрского периода» (2015). По сюжету в нём гены тираннозавра, велоцираптора, каракатицы (камуфляж), древесной лягушки и гадюки (тепловое зрение). В игре он — самый дорогой приз.",
+    "Гигант"],
+];
+
+const LEVELS = [
+  ["Ленивая долина",     "Компсогнат",   1.0,  "Разминка. Первый противник слабый — попробуй спецприём."],
+  ["Папоротниковый лес", "Галлимим",     1.15, "Галлимим часто уклоняется. Обычные удары иногда в пустоту — копи приём."],
+  ["Гнилые топи",        "Паразауролоф", 1.3,  "Первый серьёзный бой. Держи спецприём на максимум здоровья врага."],
+  ["Каменный лабиринт",  "Стегозавр",    1.45, "У стегозавра много здоровья. Не спеши, держи ритм обычных ударов."],
+  ["Кратер Пепла",       "Карнотавр",    1.6,  "Карнотавр агрессивен: врагу тоже доступен спецприём — береги HP."],
+  ["Скалы Эха",          "Альбертозавр", 1.75, "Быстрый и злой охотник. Если здоровье тает — хватай приём раньше."],
+  ["Река Костей",        "Спинозавр",    1.9,  "Тяжёлый бой середняков. Может, пора разблокировать помощнее?"],
+  ["Хребет Бури",        "Аллозавр",     2.05, "Аллозавр бьёт больно. Следи за шкалой и не жадничай."],
+  ["Гнездо Титанов",     "Гиганотозавр", 2.2,  "Полуфинал! Гигант требует гиганта: хватит здоровья и терпения."],
+  ["Трон Ящеров",        "Тираннозавр",  2.5,  "ФИНАЛ: царь ящеров. Только лучший боец и холодная голова."],
+];
+const MAX_LEVEL = LEVELS.length;
+
+// ───── Параметры прокачки (зависят от размера) ─────
+const MAX_UP = 10;
+const UP_GAIN = { hp: 8, atk: 1, dodge: 2 };
+// множитель цены прокачки по размеру: мелочь дешёвая, гиганты дорогие
+const SIZE_UP_MULT = { "Маленький": 0.6, "Средний": 1.0, "Большой": 1.4, "Гигант": 1.8 };
+const UP_COST = {
+  hp:    (lvl, base, mult) => Math.max(3, Math.round((8 + lvl * 6) * (base / 60) * mult)),
+  atk:   (lvl, base, mult) => Math.max(4, Math.round((10 + lvl * 8) * (base / 15) * mult)),
+  dodge: (lvl, base, mult) => Math.max(5, Math.round((12 + lvl * 10) * (base / 25) * mult)),
+};
+const STAT_NAMES = { hp: "Здоровье", atk: "Атака", dodge: "Уклонение" };
+const STAT_ICONS = { hp: "❤️", atk: "⚔️", dodge: "💨" };
+
+// ─────────────────────────── СОСТОЯНИЕ ───────────────────────────
+let save = loadSave();
+let battle = null;
+
+function loadSave() {
+  const def = {
+    unlocked: ["Компсогнат", "Велоцираптор"],
+    points: 0, level: 1, wins: 0,
+    currentDino: "Велоцираптор",
+    upgrades: {},
+  };
+  try {
+    const raw = localStorage.getItem("dinoArenaSave");
+    if (raw) return Object.assign(def, JSON.parse(raw));
+  } catch (e) {}
+  return def;
+}
+function persist() {
+  localStorage.setItem("dinoArenaSave", JSON.stringify(save));
+  updateHud();
+}
+function updateHud() {
+  document.getElementById("hudDino").textContent = save.currentDino || "не выбран";
+  document.getElementById("hudPoints").textContent = save.points;
+  document.getElementById("hudLevel").textContent = Math.min(save.level, MAX_LEVEL);
+  document.getElementById("hudDinos").textContent = save.unlocked.length;
+}
+function dinoByName(n) { return DINOS.find(d => d[0] === n); }
+function isUnlocked(n) { return save.unlocked.includes(n); }
+
+function upsOf(name) {
+  if (!save.upgrades[name]) save.upgrades[name] = { hp: 0, atk: 0, dodge: 0 };
+  return save.upgrades[name];
+}
+function totalUpLevel(name) {
+  const u = upsOf(name);
+  return u.hp + u.atk + u.dodge;
+}
+function effectiveStats(d) {
+  const u = upsOf(d[0]);
+  return {
+    name: d[0], emoji: d[1], size: d[9],
+    hp: d[2] + UP_GAIN.hp * u.hp,
+    atk: d[3] + UP_GAIN.atk * u.atk,
+    dodge: Math.min(60, d[4] + UP_GAIN.dodge * u.dodge),
+    spec: d[6],
+  };
+}
+
+// ─────────────────────────── НАВИГАЦИЯ ───────────────────────────
+function go(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+function goLevels() { renderLevels(); go("levelsScreen"); }
+
+function showModal(title, text, facts) {
+  document.getElementById("modalTitle").textContent = title;
+  document.getElementById("modalText").textContent = text;
+  const fbox = document.getElementById("modalFacts");
+  if (facts) {
+    fbox.innerHTML = `<b>🔬 Факты:</b> ${facts}`;
+    fbox.style.display = "block";
+  } else {
+    fbox.style.display = "none";
+  }
+  document.getElementById("modalBg").classList.add("active");
+}
+function closeModal() {
+  document.getElementById("modalBg").classList.remove("active");
+  if (battle && battle.over) {
+    battle = null;
+    goLevels();
+  }
+}
+
+function showHelp() {
+  showModal("📖 Как играть",
+`• На старте доступны два бойца: Компсогнат и Велоцираптор.
+• Размер решает всё: 🐁 маленькие — слабы, но ловки и дёшевы; 🐴 средние — баланс; 🐘 большие — крепкие и сильные; 🌋 гиганты — огромные танки с мощной атакой, но еле уклоняются.
+• Чем крупнее динозавр, тем дороже разблокировка и прокачка.
+• В «Выборе бойца» кликни на карточку — он будет драться за тебя на всех уровнях.
+• В кампании у открытых уровней есть кнопка «Играть» — жми и сразу попадай в бой.
+• За первое прохождение уровня дают 25 × номер уровня очков, за перепрохождение — 10 × номер.
+• В «Арене выбора» за очки открываются новые динозавры (всего 20 видов).
+• В «Прокачке» за очки улучшаются статы: +8 HP, +1 атака, +2% уклонения за уровень.
+• В бою: обычный удар каждый ход, спецприём — двойной урон, но перезарядка 3 хода.
+• Наводя курсор на карточку динозавра, читай факты о нём 🔬
+• Прогресс сохраняется автоматически в браузере.`);
+}
+
+// ─────────────────────────── ЭКРАНЫ ───────────────────────────
+function factsHtml(d) {
+  return `<div class="facts"><span class="lbl">🔬 Факты:</span><br>${d[8]}</div>`;
+}
+function sizeBadge(d) {
+  const m = SIZES[d[9]];
+  return `<span class="size-badge ${m.cls}">${m.icon} ${d[9]}</span>`;
+}
+function sizeTip(d) {
+  const m = SIZES[d[9]];
+  return `<span class="size-badge ${m.cls}">${m.icon} ${d[9]}</span> — ${m.desc}`;
+}
+
+function dinoCardHtml(d, opts) {
+  const [name, emoji, hp, atk, dodge, price, spec, desc] = d;
+  const locked = opts.shop && !isUnlocked(name);
+  const canBuy = locked && save.points >= price;
+  const selected = opts.pick && save.currentDino === name;
+  const es = effectiveStats(d);
+  const statLine = opts.pick
+    ? `HP ${es.hp} · Атака ${es.atk} · Уклон ${Math.round(es.dodge)}%`
+    : `HP ${hp} · Атака ${atk} · УКЛ ${dodge}%`;
+  const upSuffix = opts.pick && totalUpLevel(name) > 0 ? ` (прокачка +${totalUpLevel(name)})` : "";
+  const tip = `<div class="tip"><b>${name}</b><br>${sizeTip(d)}<br>${desc}<br>
+    HP ${es.hp} · Атака ${es.atk} · Уклонение ${Math.round(es.dodge)}%${upSuffix}<br>Приём: «${spec}»
+    ${factsHtml(d)}</div>`;
+  return `<div class="dino-card tooltip ${locked ? "locked" : ""} ${selected ? "selected" : ""}"
+    onclick="${opts.pick ? `pickDino('${name}')` : `buyDino('${name}')`}">
+    ${locked ? `<span class="lock-badge">🔒</span>` : (opts.pick && selected ? `<span class="ready-badge">✔</span>` : "")}
+    ${tip}
+    <span class="emoji">${emoji}</span>
+    <div class="nm">${name}</div>
+    <div>${sizeBadge(d)}</div>
+    <div class="stat">${statLine}</div>
+    <div class="stat">Приём: ${spec}</div>
+    <div class="stat" style="margin-top:6px; color:${locked ? (canBuy ? "var(--accent2)" : "var(--danger)") : "var(--accent)"}">
+      ${locked ? (canBuy ? `Разблокировать — ${price} очк.` : `Нужно ${price} очк.`) : (opts.pick && selected ? "Выбран ★" : "Разблокирован")}
+    </div>
+  </div>`;
+}
+
+function showShop() {
+  document.getElementById("shopList").innerHTML =
+    DINOS.map(d => dinoCardHtml(d, { shop: true })).join("");
+  go("shopScreen");
+}
+
+function buyDino(name) {
+  const d = dinoByName(name);
+  if (isUnlocked(name)) { showModal(name, "Этот динозавр уже разблокирован."); return; }
+  if (save.points < d[4]) {
+    showModal("Не хватает очков", `Нужно ещё ${d[4] - save.points} очков. Побеждай в уровнях!`);
+    return;
+  }
+  save.points -= d[4];
+  save.unlocked.push(name);
+  if (!save.currentDino) save.currentDino = name;
+  persist();
+  showShop();
+  showModal("🎉 Разблокирован!",
+    `${name} теперь твой боец!\n${d[9]} · Приём: «${d[6]}»\n\n${d[7]}`, d[8]);
+}
+
+// ─────────────────────────── ПРОКАЧКА ───────────────────────────
+function openUpgrade() { renderUpgrade(); go("upgradeScreen"); }
+
+function dots(lvl) {
+  let s = "";
+  for (let i = 0; i < MAX_UP; i++) s += `<span class="${i < lvl ? "" : "off"}">●</span>`;
+  return s;
+}
+
+function renderUpgrade() {
+  const unlocked = DINOS.filter(d => isUnlocked(d[0]));
+  document.getElementById("upgradeList").innerHTML = unlocked.map(d => {
+    const es = effectiveStats(d);
+    const u = upsOf(d[0]);
+    const mult = SIZE_UP_MULT[d[9]];
+    const lines = ["hp", "atk", "dodge"].map(st => {
+      const lvl = u[st];
+      const base = st === "hp" ? d[2] : st === "atk" ? d[3] : d[4];
+      if (lvl >= MAX_UP) {
+        return `<div class="up-line">
+          <span class="stat-name">${STAT_ICONS[st]} ${STAT_NAMES[st]}: ${st === "dodge" ? Math.round(es[st]) + "%" : es[st]}</span>
+          <span class="dots">${dots(lvl)}</span>
+          <span style="color:var(--accent2)">MAX</span>
+        </div>`;
+      }
+      const cost = UP_COST[st](lvl, base, mult);
+      const afford = save.points >= cost;
+      return `<div class="up-line">
+        <span class="stat-name">${STAT_ICONS[st]} ${STAT_NAMES[st]}: ${st === "dodge" ? Math.round(es[st]) + "%" : es[st]}</span>
+        <span class="dots">${dots(lvl)}</span>
+        <button class="btn tiny ${afford ? "" : "secondary"}" ${afford ? "" : "disabled"}
+          onclick="upgradeDino('${d[0]}','${st}')">+1 (${cost})</button>
+      </div>`;
+    }).join("");
+    return `<div class="up-card">
+      <span class="emoji" style="font-size:26px">${d[1]}</span>
+      <div class="nm">${d[0]}</div>
+      <div>${sizeBadge(d)}</div>
+      <div class="total-lvl">Суммарная прокачка: ${totalUpLevel(d[0])}</div>
+      ${lines}
+    </div>`;
+  }).join("");
+}
+
+function upgradeDino(name, stat) {
+  const d = dinoByName(name);
+  const u = upsOf(name);
+  if (u[stat] >= MAX_UP) return;
+  const base = stat === "hp" ? d[2] : stat === "atk" ? d[3] : d[4];
+  const cost = UP_COST[stat](u[stat], base, SIZE_UP_MULT[d[9]]);
+  if (save.points < cost) {
+    showModal("Не хватает очков", `Улучшение «${STAT_NAMES[stat]}» стоит ${cost} очков. У тебя ${save.points}.`);
+    return;
+  }
+  save.points -= cost;
+  u[stat] += 1;
+  persist();
+  renderUpgrade();
+  const gainTxt = stat === "dodge" ? `+${UP_GAIN[stat]}% уклонения` : `+${UP_GAIN[stat]} ${stat === "hp" ? "HP" : "к атаке"}`;
+  addUpToast(name, STAT_ICONS[stat], gainTxt, cost);
+}
+
+let toastTimer = null;
+function addUpToast(name, icon, gain, cost) {
+  let t = document.getElementById("upToast");
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "upToast";
+    t.style.cssText = `position:fixed; top:70px; left:50%; transform:translateX(-50%);
+      background:#0e1420; border:1px solid var(--accent); border-radius:10px;
+      padding:10px 18px; z-index:30; font-size:14px; color:var(--text);`;
+    document.body.appendChild(t);
+  }
+  t.innerHTML = `${icon} <b>${name}</b>: ${gain} — потрачено ${cost} очков`;
+  t.style.display = "block";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.style.display = "none"; }, 2200);
+}
+
+// ─────────────────────────── ВЫБОР БОЙЦА ───────────────────────────
+function openPick() { renderPick(); go("pickScreen"); }
+
+function renderPick() {
+  const unlocked = DINOS.filter(d => isUnlocked(d[0]));
+  document.getElementById("pickList").innerHTML =
+    unlocked.map(d => dinoCardHtml(d, { pick: true })).join("");
+}
+
+function pickDino(name) {
+  save.currentDino = name;
+  persist();
+  renderPick();
+}
+
+function renderLevels() {
+  const html = LEVELS.map((lv, i) => {
+    const n = i + 1;
+    const done = n < save.level;
+    const isNext = n === save.level;
+    const state = done ? "done" : isNext ? "next" : "locked";
+    const label = done ? "✔ Пройден" : isNext ? "▶ Доступен" : "🔒 Закрыт";
+    const btn = (done || isNext)
+      ? `<button class="btn small" onclick="playLevel(${n})">▶ Играть</button>`
+      : "";
+    return `<div class="lvl-item ${state}">
+      <span class="lvl-left tooltip">
+        <span class="tip">${lv[3]}</span>
+        <span style="color:var(--accent2)">❔</span>
+        <b>${n}. ${lv[0]}</b>
+        <span class="vs">— ${lv[1]} (×${lv[2]})</span>
+      </span>
+      <span class="lvl-right">
+        <span style="color:var(--muted)">${label}</span>
+        ${btn}
+      </span>
+    </div>`;
+  }).join("");
+  if (save.level > MAX_LEVEL) {
+    document.getElementById("lvlList").innerHTML = html +
+      `<p style="margin-top:12px; color:var(--accent2)">🏆 Все уровни пройдены! Перепроходи любой ради очков, открывай и прокачивай динозавров.</p>`;
+  } else {
+    document.getElementById("lvlList").innerHTML = html;
+  }
+}
+
+// ─────────────────────────── ЗАПУСК УРОВНЯ ───────────────────────────
+function playLevel(n) {
+  const done = n < save.level;
+  const isNext = n === save.level;
+  if (!done && !isNext) return;
+  if (!save.currentDino) {
+    showModal("Сначала выбери бойца", "Зайди в «Выбор бойца» и кликни на динозавра — он будет сражаться за тебя.");
+    openPick();
+    return;
+  }
+  startLevel(n);
+}
+
+function startLevel(n) {
+  const lvl = n;
+  const [place, enemyName, mult, tipText] = LEVELS[lvl - 1];
+  const e = dinoByName(enemyName);
+  const pd = dinoByName(save.currentDino);
+  if (!pd || !e) return;
+
+  const pe = effectiveStats(pd);
+  const enemy = {
+    name: enemyName, emoji: e[1], size: e[9],
+    maxHp: Math.round(e[2] * mult), atk: Math.round(e[3] * mult),
+    dodge: e[4], spec: "Дикая ярость",
+  };
+  battle = {
+    level: lvl, place, firstRun: lvl === save.level,
+    p: { name: pe.name, emoji: pe.emoji, maxHp: pe.hp, hp: pe.hp, atk: pe.atk, dodge: pe.dodge, spec: pe.spec, cd: 0 },
+    e: Object.assign({}, enemy, { hp: enemy.maxHp, cd: 0 }),
+    busy: false, over: false,
+  };
+  document.getElementById("pName").textContent = pe.name;
+  document.getElementById("pEmoji").textContent = pe.emoji;
+  document.getElementById("eName").textContent = enemyName;
+  document.getElementById("eEmoji").textContent = enemy.emoji;
+  const pm = SIZES[pe.size], em = SIZES[e[9]];
+  document.getElementById("pSize").textContent = `${pm.icon} ${pe.size}`;
+  document.getElementById("pSize").className = "b-size " + pm.cls;
+  document.getElementById("eSize").textContent = `${em.icon} ${e[9]}`;
+  document.getElementById("eSize").className = "b-size " + em.cls;
+  document.getElementById("pTip").innerHTML =
+    `<b>${pe.name}</b> (твой)<br>${sizeTip(pd)}<br>
+    HP ${pe.hp} · Атака ${pe.atk} · Уклонение ${Math.round(pe.dodge)}%${totalUpLevel(pe.name) ? ` · прокачка +${totalUpLevel(pe.name)}` : ""}${factsHtml(pd)}`;
+  document.getElementById("eTip").innerHTML =
+    `<b>${enemyName}</b><br>${sizeTip(e)}<br>${e[7]}<br>HP ${enemy.maxHp} · Атака ${enemy.atk} · Уклонение ${e[4]}%${factsHtml(e)}`;
+  document.getElementById("specBtn").textContent = "⚡ " + pe.spec;
+  document.getElementById("battleHint").innerHTML =
+    `💡 <b>Подсказка:</b> ${tipText}`;
+  document.getElementById("log").innerHTML =
+    `<div class="info">=== Уровень ${lvl}: ${place}. ${pe.name} (${pe.size}) против ${enemyName} (${e[9]})! ===</div>`;
+  refreshBars();
+  refreshButtons();
+  go("battleScreen");
+}
+
+function flee() {
+  if (!battle || battle.over) return;
+  addLog("Ты покидаешь арену…", "info");
+  battle.over = true;
+  refreshButtons();
+  showModal("Отступление", "Ты сохранил силы, но очков за этот бой не будет. Попробуешь ещё раз?");
+}
+
+// ─────────────────────────── БОЙ ───────────────────────────
+function refreshBars() {
+  const b = battle;
+  document.getElementById("pBar").style.width = Math.max(0, b.p.hp / b.p.maxHp * 100) + "%";
+  document.getElementById("eBar").style.width = Math.max(0, b.e.hp / b.e.maxHp * 100) + "%";
+  document.getElementById("pHp").textContent =
+    `${Math.max(0, b.p.hp)} / ${b.p.maxHp} HP · приём: ${b.p.cd > 0 ? "перезарядка " + b.p.cd : "готов"}`;
+  document.getElementById("eHp").textContent = `${Math.max(0, b.e.hp)} / ${b.e.maxHp} HP`;
+}
+function refreshButtons() {
+  const b = battle;
+  document.getElementById("atkBtn").disabled = b.busy || b.over;
+  document.getElementById("specBtn").disabled = b.busy || b.over || b.p.cd > 0;
+  document.getElementById("fleeBtn").disabled = b.busy || b.over;
+}
+function addLog(text, cls) {
+  const log = document.getElementById("log");
+  const div = document.createElement("div");
+  if (cls) div.className = cls;
+  div.textContent = text;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+function hitAnim(side) {
+  const el = document.getElementById(side);
+  el.classList.remove("hit");
+  void el.offsetWidth;
+  el.classList.add("hit");
+}
+const rnd = n => Math.floor(Math.random() * n);
+
+function playerAttack(isSpec) {
+  const b = battle;
+  if (!b || b.busy || b.over) return;
+  b.busy = true;
+  refreshButtons();
+
+  const delay = ms => new Promise(r => setTimeout(r, ms));
+
+  (async () => {
+    if (isSpec) {
+      let dmg = Math.round(b.p.atk * 2.2);
+      const crit = Math.random() < 0.2;
+      if (crit) dmg = Math.round(dmg * 1.5);
+      b.e.hp -= dmg;
+      b.p.cd = 3;
+      hitAnim("eSide");
+      addLog(`⚡ ${b.p.name} применяет «${b.p.spec}» — ${dmg} урона!` + (crit ? " КРИТ!" : ""), "spec");
+    } else {
+      const dmg = b.p.atk + rnd(6) - 2;
+      if (Math.random() < b.e.dodge / 100) {
+        addLog(`${b.e.name} уклоняется от твоей атаки!`, "info");
+      } else {
+        b.e.hp -= dmg;
+        hitAnim("eSide");
+        addLog(`${b.p.name} бьёт на ${dmg} урона.`);
+      }
+    }
+    refreshBars();
+    await delay(500);
+
+    if (b.e.hp <= 0) return endBattle(true);
+
+    if (b.e.cd === 0 && Math.random() < 0.4) {
+      const dmg = Math.round(b.e.atk * 2.0);
+      b.p.hp -= dmg;
+      b.e.cd = 3;
+      hitAnim("pSide");
+      addLog(`☄️ ${b.e.name} применяет «${b.e.spec}» — ты получаешь ${dmg} урона!`, "bad");
+    } else {
+      const dmg = b.e.atk + rnd(6) - 2;
+      if (Math.random() < b.p.dodge / 100) {
+        addLog(`Ты уклоняешься от атаки ${b.e.name}!`, "good");
+      } else {
+        b.p.hp -= dmg;
+        hitAnim("pSide");
+        addLog(`${b.e.name} бьёт на ${dmg} урона.`, "bad");
+      }
+    }
+    b.p.cd = Math.max(0, b.p.cd - 1);
+    b.e.cd = Math.max(0, b.e.cd - 1);
+    refreshBars();
+    b.busy = false;
+    refreshButtons();
+
+    if (b.p.hp <= 0) endBattle(false);
+  })();
+}
+
+function endBattle(playerWon) {
+  const b = battle;
+  b.over = true;
+  refreshButtons();
+  const enemyDino = dinoByName(LEVELS[b.level - 1][1]);
+  if (playerWon) {
+    if (b.firstRun) {
+      const reward = 25 * b.level;
+      save.points += reward;
+      save.wins += 1;
+      save.level = b.level + 1;
+      persist();
+      const last = b.level === MAX_LEVEL;
+      showModal("🏆 Победа!",
+        `+${reward} очков!` +
+        (last ? "\nТРОН ЯЩЕРОВ ПОКОРЁН — ты король арены!" : "\nСледующий уровень открыт.") +
+        "\n\n💡 Очки можно потратить на разблокировку в «Арене выбора» или на прокачку бойца.",
+        enemyDino ? enemyDino[8] : null);
+    } else {
+      const reward = 10 * b.level;
+      save.points += reward;
+      save.wins += 1;
+      persist();
+      showModal("🏆 Победа (повтор)!",
+        `Уровень уже пройден, но за тренировку дают +${reward} очков.` +
+        "\n\n💡 Перепроходи уровни, чтобы накопить на новых динозавров и прокачку.");
+    }
+  } else {
+    const heal = 10 * b.level;
+    save.points += heal;
+    persist();
+    showModal("💀 Поражение…",
+      `Утешительные ${heal} очков за опыт. Попробуй снова!` +
+      "\n\n💡 Совет: если враг — гигант, а у тебя малыш, перепроходи ранние уровни и копи на бойца покрупнее.");
+  }
+}
+
+function resetProgress() {
+  if (!confirm("Точно стереть прогресс?")) return;
+  save = {
+    unlocked: ["Компсогнат", "Велоцираптор"],
+    points: 0, level: 1, wins: 0,
+    currentDino: "Велоцираптор",
+    upgrades: {},
+  };
+  persist();
+  goLevels();
+  showModal("Прогресс сброшен", "Начинаем с чистого листа!\n\n💡 Компсогнат и Велоцираптор снова разблокированы.");
+}
+
+// старт
+if (save.currentDino && !isUnlocked(save.currentDino)) {
+  save.currentDino = isUnlocked("Велоцираптор") ? "Велоцираптор" : save.unlocked[0];
+  persist();
+}
+updateHud();
+renderLevels();
+</script>
+</body>
+</html>
